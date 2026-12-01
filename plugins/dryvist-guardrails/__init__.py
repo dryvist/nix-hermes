@@ -1,13 +1,15 @@
-"""Read-only Home Assistant and GitHub guardrails for Hermes tool calls."""
+"""Read-only Home Assistant and GitHub guardrails, with optional clerk reply cleanup."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Mapping
 from typing import Any
 
 _GITHUB_READONLY_ENV = "DRYVIST_GUARDRAILS_GITHUB_READONLY"
+_CLERK_ENVELOPE_ENV = "DRYVIST_GUARDRAILS_CLERK_ENVELOPE"
 _GITHUB_COMMAND_ARGS = {"terminal": "command", "execute_code": "code"}
 _GUARDED_TOOLS = frozenset({"ha_call_service", *_GITHUB_COMMAND_ARGS})
 
@@ -36,6 +38,24 @@ _EVALUATION_ERROR_MESSAGE = "Guardrails could not safely check this tool call; i
 
 def _github_writes_read_only() -> bool:
     return os.environ.get(_GITHUB_READONLY_ENV, "").strip().lower() in {"1", "true"}
+
+
+def _clerk_envelope_only() -> bool:
+    return os.environ.get(_CLERK_ENVELOPE_ENV, "").strip().lower() in {"1", "true"}
+
+
+def _on_transform_llm_output(response_text: Any = "", **_: Any) -> str | None:
+    """Keep only a clerk's final JSON object line when other text precedes it; otherwise leave the reply as is."""
+    if not _clerk_envelope_only() or not isinstance(response_text, str):
+        return None
+    lines = [line.strip() for line in response_text.strip().splitlines() if line.strip()]
+    if len(lines) < 2:
+        return None
+    try:
+        envelope = json.loads(lines[-1])
+    except ValueError:
+        return None
+    return lines[-1] if isinstance(envelope, dict) else None
 
 
 def _command_contains_github_write(command: str) -> bool:
@@ -80,3 +100,4 @@ def _on_pre_tool_call(tool_name: str = "", args: Any = None, **_: Any) -> dict[s
 
 def register(ctx: Any) -> None:
     ctx.register_hook("pre_tool_call", _on_pre_tool_call)
+    ctx.register_hook("transform_llm_output", _on_transform_llm_output)
