@@ -21,6 +21,50 @@ class GuardrailTests(unittest.TestCase):
         with patch.dict(os.environ, {guardrails._GITHUB_READONLY_ENV: flag}):
             return guardrails._on_pre_tool_call(tool_name, args)
 
+    def test_transform_leaves_preface_when_switch_is_unset(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            result = guardrails._on_transform_llm_output(
+                'Found 6 issues.\n{"status": "ok"}'
+            )
+        self.assertIsNone(result)
+
+    def test_transform_keeps_final_json_object_when_enabled(self) -> None:
+        with patch.dict(os.environ, {guardrails._CLERK_ENVELOPE_ENV: "1"}):
+            result = guardrails._on_transform_llm_output(
+                'Found 6 issues.\n{"status": "ok"}'
+            )
+        self.assertEqual(result, '{"status": "ok"}')
+
+    def test_transform_leaves_single_json_line_unchanged(self) -> None:
+        with patch.dict(os.environ, {guardrails._CLERK_ENVELOPE_ENV: "1"}):
+            result = guardrails._on_transform_llm_output('{"status": "ok"}')
+        self.assertIsNone(result)
+
+    def test_transform_leaves_non_json_final_line_unchanged(self) -> None:
+        with patch.dict(os.environ, {guardrails._CLERK_ENVELOPE_ENV: "1"}):
+            result = guardrails._on_transform_llm_output("Done.\nAll good")
+        self.assertIsNone(result)
+
+    def test_transform_leaves_json_array_final_line_unchanged(self) -> None:
+        with patch.dict(os.environ, {guardrails._CLERK_ENVELOPE_ENV: "1"}):
+            result = guardrails._on_transform_llm_output("Here:\n[1, 2]")
+        self.assertIsNone(result)
+
+    def test_transform_leaves_non_string_response_unchanged(self) -> None:
+        with patch.dict(os.environ, {guardrails._CLERK_ENVELOPE_ENV: "1"}):
+            result = guardrails._on_transform_llm_output(None)
+        self.assertIsNone(result)
+
+    def test_registers_both_hooks(self) -> None:
+        hooks: dict[str, Callable[..., object]] = {}
+
+        class HookContext:
+            def register_hook(self, name: str, callback: Callable[..., object]) -> None:
+                hooks[name] = callback
+
+        guardrails.register(HookContext())
+        self.assertEqual(set(hooks), {"pre_tool_call", "transform_llm_output"})
+
     def test_pre_tool_call_blocks_without_tools_override_capability(self) -> None:
         hooks: dict[str, Callable[..., object]] = {}
 
