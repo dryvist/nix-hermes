@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.28.0...nix-hermes-v0.29.0) (2026-12-01)
+
+
+### Features
+
+* **dryvist-guardrails:** trim text before a clerk's JSON reply ([#263](https://github.com/dryvist/nix-hermes/issues/263)) ([1da3a24](https://github.com/dryvist/nix-hermes/commit/1da3a24a00b8dd6ad69be9194cc9c29249f500ff))
+
 ## [0.28.0](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.27.1...nix-hermes-v0.28.0) (2026-11-17)
 
 
