@@ -196,16 +196,16 @@
     "jpe-ai-voice": {
       "flake": false,
       "locked": {
-        "lastModified": 1792806674,
-        "narHash": "sha256-ET/Fcbs2lZiAA+Qo3XjUyOW5iCdWEX2QmTJiT3QKm/k=",
+        "lastModified": 1795205096,
+        "narHash": "sha256-4Gc3BDvQmmjTQhLwYz3Z1hgwE1V+Z2i8sFMXrb4r2wc=",
         "owner": "JacobPEvans",
         "repo": "jpe-ai-voice",
-        "rev": "2bd82a45975369ee56c16dfbafe7f4a3aacb1ed5",
+        "rev": "a3c52ac895a25f835bc2061e8425b8625b870fda",
         "type": "github"
       },
       "original": {
         "owner": "JacobPEvans",
-        "ref": "v1.0.1",
+        "ref": "v1",
         "repo": "jpe-ai-voice",
         "type": "github"
       }
