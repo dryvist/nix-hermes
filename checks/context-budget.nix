@@ -5,20 +5,20 @@
 }:
 
 let
-  tokenizerRevision = "482ca0f3832238542f8f5295dde86b5f22711d80";
-  tokenizerJson = pkgs.fetchurl {
-    url = "https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4/resolve/${tokenizerRevision}/tokenizer.json";
-    hash = "sha256-CZf0EMV6H05TsJ5L6PShctkO3ZVkNo+whHAwk3IpufM=";
+  tokenizerRevision = "4d0d781bd280aa98bddad170406e1837d10f01ce";
+  tokenizerModel = pkgs.fetchurl {
+    url = "https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp/resolve/${tokenizerRevision}/tiktoken.model";
+    hash = "sha256-CWKnBeMbvkoifv0oAXJArZc3ilrrFuoPoLgYBI3acxU=";
   };
-  tokenizerPython = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.tokenizers ]);
+  tokenizerPython = pkgs.python3.withPackages (pythonPackages: [ pythonPackages.tiktoken ]);
   counter = ./context-budget.py;
 in
 {
   context-budget = pkgs.runCommand "context-budget" { nativeBuildInputs = [ tokenizerPython ]; } ''
     set -euo pipefail
     status=0
-    ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerJson} --bundle ${hermesBundle} --name hermes || status=1
-    ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerJson} --bundle ${donnaBundle} --name donna || status=1
+    ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerModel} --bundle ${hermesBundle} --name hermes || status=1
+    ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerModel} --bundle ${donnaBundle} --name donna || status=1
     [ "$status" -eq 0 ]
     touch "$out"
   '';
@@ -30,10 +30,10 @@ in
         mkdir -p fixture
         cp ${hermesBundle}/limits.json fixture/limits.json
         ${tokenizerPython}/bin/python ${counter} \
-          --tokenizer ${tokenizerJson} \
+          --tokenizer ${tokenizerModel} \
           --limits fixture/limits.json \
           --make-oversized-fixture fixture/SOUL.md
-        if ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerJson} --bundle fixture --name fixture > fixture/output.log 2>&1; then
+        if ${tokenizerPython}/bin/python ${counter} --tokenizer ${tokenizerModel} --bundle fixture --name fixture > fixture/output.log 2>&1; then
           echo "context-budget accepted an oversized synthetic SOUL.md" >&2
           exit 1
         fi
