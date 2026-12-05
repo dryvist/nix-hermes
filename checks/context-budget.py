@@ -7,8 +7,19 @@ import re
 import sys
 from pathlib import Path
 
-from tokenizers import Tokenizer
+import tiktoken
+from tiktoken.load import load_tiktoken_bpe
 
+
+PAT_STR = (
+    r"(?i:'s|'t|'re|'ve|'m|'ll|'d)"
+    r"|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+"
+    r"|\p{N}"
+    r"| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*"
+    r"|\s*[\r\n]+"
+    r"|\s+(?!\S)"
+    r"|\s+"
+)
 
 HEADING = re.compile(r"^#{1,6}\s+\S.*$")
 
@@ -21,7 +32,7 @@ def read_limit(limits, name):
 
 
 def token_count(tokenizer, text):
-    return len(tokenizer.encode(text, add_special_tokens=False).ids)
+    return len(tokenizer.encode_ordinary(text))
 
 
 def sections(text):
@@ -110,7 +121,12 @@ def main():
     parser.add_argument("--limits")
     args = parser.parse_args()
 
-    tokenizer = Tokenizer.from_file(args.tokenizer)
+    tokenizer = tiktoken.Encoding(
+        name="qwen4",
+        pat_str=PAT_STR,
+        mergeable_ranks=load_tiktoken_bpe(args.tokenizer),
+        special_tokens={},
+    )
     if args.make_oversized_fixture:
         if not args.limits:
             parser.error("--limits is required with --make-oversized-fixture")

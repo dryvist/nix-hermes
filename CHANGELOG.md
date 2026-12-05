@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.1](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.29.0...nix-hermes-v0.29.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **checks:** count context budgets with the Qwen4 tokenizer ([#269](https://github.com/dryvist/nix-hermes/issues/269)) ([015fd58](https://github.com/dryvist/nix-hermes/commit/015fd5853eb0f0c11461c29cf26ff032b484adb2))
+
 ## [0.29.0](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.28.0...nix-hermes-v0.29.0) (2026-12-01)
 
 
