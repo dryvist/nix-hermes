@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.30.0](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.29.1...nix-hermes-v0.30.0) (2026-12-06)
+
+
+### Features
+
+* **agent:** opencode-qwen run j-33b426e2fea794f9 ([398f465](https://github.com/dryvist/nix-hermes/commit/398f465123f13e232ef6bd878b273e30a97d9e7b))
+
+
+### Bug Fixes
+
+* **flake:** name the current owner for moved inputs ([#272](https://github.com/dryvist/nix-hermes/issues/272)) ([9f755e9](https://github.com/dryvist/nix-hermes/commit/9f755e9e89c245daa94d1f6df23cac7279c15500))
+* **flake:** name the current owner for moved inputs ([#273](https://github.com/dryvist/nix-hermes/issues/273)) ([398f465](https://github.com/dryvist/nix-hermes/commit/398f465123f13e232ef6bd878b273e30a97d9e7b))
+
 ## [0.29.1](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.29.0...nix-hermes-v0.29.1) (2026-12-05)
 
 
