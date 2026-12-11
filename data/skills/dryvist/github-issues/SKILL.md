@@ -1,6 +1,6 @@
 ---
 name: dryvist-github-issues
-description: Triage, create and update GitHub Issues across repos; identify Projects v2 requests that need a separate workflow
+description: Reads and triages GitHub issues across repositories through the Hermes gh wrapper; reports needed changes instead of making them
 version: 1.1.0
 author: dryvist homelab
 license: MIT
@@ -14,24 +14,23 @@ metadata:
 
 # dryvist github-issues
 
-Manage GitHub issues through the Hermes `gh` wrapper. The wrapper enforces the
-selected public or private repository boundary and supplies the appropriate
-short-lived GitHub token.
+Read and triage GitHub issues through the Hermes `gh` wrapper. The wrapper
+enforces the selected public or private repository boundary and supplies the
+appropriate short-lived GitHub token. This skill is read-only: it never
+changes anything on GitHub.
 
 ## Wrapper rules
 
-- Use `gh api` for every GitHub issue API request. Do not use `curl`, the
-  GitHub API hostname, or an authorization header.
+- Use `gh api` for every GitHub issue API request. Do not use other HTTP
+  tools, the GitHub API hostname, or an authorization header.
 - Set `HERMES_TRUST_BOUNDARY=public` or `HERMES_TRUST_BOUNDARY=private` on
   every command, matching the target repository.
 - Include `repos/$OWNER/$REPO` in every API request path so the wrapper can
   check the target repository. For a search across repositories, query each
   candidate repository through its own repository-scoped issues endpoint and
   filter the results locally. Do not use the global `search/issues` endpoint.
-- Reads use the wrapper's default `review` token. Do not select a token set for
-  reads.
-- Set `HERMES_GH_TOKEN_SET=author` on every issue mutation so the wrapper uses
-  the existing short-lived write token.
+- Reads use the wrapper's default `review` token. This skill never selects
+  any other token set.
 
 Use the actual owner, repository, and issue number for each request. The
 examples below show both boundaries; choose the one that matches the target.
@@ -57,44 +56,16 @@ returned issue titles and bodies locally:
 ```bash
 HERMES_TRUST_BOUNDARY=public gh api --paginate \
   "repos/$OWNER/$REPO/issues?state=open&labels=bug&per_page=100" \
-  --jq '.[] | select(.pull_request == null) | {number, title, html_url, labels: [.labels[].name]}'
+  --jq '.[] | select(.pull_request == null) | {number, title, body, html_url, labels: [.labels[].name]}'
 ```
 
-Create an issue:
+## Changes
 
-```bash
-HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
-  gh api "repos/$OWNER/$REPO/issues" --method POST --input - <<'JSON'
-{"title":"A concise title","body":"Evidence and next steps.","labels":["bug"]}
-JSON
-```
-
-Comment on an issue:
-
-```bash
-HERMES_TRUST_BOUNDARY=private HERMES_GH_TOKEN_SET=author \
-  gh api "repos/$OWNER/$REPO/issues/$NUMBER/comments" --method POST --input - <<'JSON'
-{"body":"A concise update."}
-JSON
-```
-
-Update or relabel an issue:
-
-```bash
-HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
-  gh api "repos/$OWNER/$REPO/issues/$NUMBER" --method PATCH --input - <<'JSON'
-{"labels":["bug","triage"]}
-JSON
-```
-
-Close an issue:
-
-```bash
-HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
-  gh api "repos/$OWNER/$REPO/issues/$NUMBER" --method PATCH --input - <<'JSON'
-{"state":"closed"}
-JSON
-```
+This skill never creates, comments on, edits, labels, or closes an issue.
+When a change is needed, report it in the skill's output instead: the target
+repository, the issue number if any, and the exact proposed change (for
+example the title, body, labels, or state to apply). A person or the
+dedicated GitHub connector agent can then apply the change.
 
 ## Projects v2
 
@@ -114,13 +85,11 @@ to verify. Do not call the GraphQL endpoint or use another credential route.
 
 ## Guardrails
 
-1. **Read before you write.** Fetch the repository-scoped issue and relevant
-   existing comments before editing, commenting, or closing it.
-2. **Clear, conventional titles.** Use a `type: summary` style (`fix:`,
-   `feat:`, `docs:`, `chore:`) and a concise, specific summary.
-3. **Don't spam.** Check for an existing issue in the target repository first;
-   create one focused issue or comment per concern and do not reopen churn.
-4. **Label appropriately** so triage and project automation can route the item.
-5. **Issues only.** Do not use this workflow for code pushes, PR merges, or
+1. **Read-only.** Never create, comment on, edit, label, or close an issue;
+   report the proposed change instead (see Changes).
+2. **Read before reporting.** Fetch the repository-scoped issue and relevant
+   existing comments before proposing any change, so reports build on the
+   current state and avoid duplicates.
+3. **Issues only.** Do not use this workflow for code pushes, PR merges, or
    admin actions. Code changes go through the `dryvist/docs-pr` workflow;
    merges remain human-only.
