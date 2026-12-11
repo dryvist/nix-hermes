@@ -1,7 +1,7 @@
 ---
 name: dryvist-github-issues
-description: Triage, create and update GitHub Issues (all repos) and manage dryvist org Projects v2
-version: 1.0.0
+description: Triage, create and update GitHub Issues across repos; identify Projects v2 requests that need a separate workflow
+version: 1.1.0
 author: dryvist homelab
 license: MIT
 platforms: [linux]
@@ -14,136 +14,113 @@ metadata:
 
 # dryvist github-issues
 
-Manage GitHub **Issues** and **Projects (v2)** using the fine-grained PAT
-`GH_PAT_WRITE_PROJECT_ISSUES`, delivered into this agent's environment (`.env`).
+Manage GitHub issues through the Hermes `gh` wrapper. The wrapper enforces the
+selected public or private repository boundary and supplies the appropriate
+short-lived GitHub token.
 
-## Purpose
+## Wrapper rules
 
-`GH_PAT_WRITE_PROJECT_ISSUES` grants:
+- Use `gh api` for every GitHub issue API request. Do not use `curl`, the
+  GitHub API hostname, or an authorization header.
+- Set `HERMES_TRUST_BOUNDARY=public` or `HERMES_TRUST_BOUNDARY=private` on
+  every command, matching the target repository.
+- Include `repos/$OWNER/$REPO` in every API request path so the wrapper can
+  check the target repository. For a search across repositories, query each
+  candidate repository through its own repository-scoped issues endpoint and
+  filter the results locally. Do not use the global `search/issues` endpoint.
+- Reads use the wrapper's default `review` token. Do not select a token set for
+  reads.
+- Set `HERMES_GH_TOKEN_SET=author` on every issue mutation so the wrapper uses
+  the existing short-lived write token.
 
-- **read + write GitHub Issues across ALL repos** — read, search, create,
-  comment on, update, label and close issues, and
-- **read + write Projects (v2) in the `dryvist` org** — read boards and add /
-  move items on them,
+Use the actual owner, repository, and issue number for each request. The
+examples below show both boundaries; choose the one that matches the target.
 
-plus a few incidental read scopes. Use it for issue triage and org project-board
-management.
+## Issues
 
-**It is NOT for:**
-
-- **code commits** — signed commits go through the separate `dryvist/docs-pr`
-  skill (GitHub App + `createCommitOnBranch`). This token cannot and must not
-  push code.
-- **merging** — you have no authority to merge, mark ready, or approve anything.
-
-Respect least privilege: this token is scoped to issues + projects only. Do not
-attempt to use it for pushes, PR merges, or any admin action.
-
-## How to use
-
-Call the GitHub **REST API** for issues and the **GraphQL API** for Projects v2,
-authenticating with `Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES`. Read
-the token from the environment at use time — never hardcode it.
-
-### Issues (REST)
-
-Get one issue:
+Read one issue:
 
 ```bash
-curl -sS -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/{owner}/{repo}/issues/{n}
+HERMES_TRUST_BOUNDARY=private gh api "repos/$OWNER/$REPO/issues/$NUMBER"
 ```
 
-List issues (include closed):
+List issues, including closed issues:
 
 ```bash
-curl -sS -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  "https://api.github.com/repos/{owner}/{repo}/issues?state=all&per_page=50"
+HERMES_TRUST_BOUNDARY=public gh api --paginate "repos/$OWNER/$REPO/issues?state=all&per_page=100"
 ```
 
-Search issues across repos:
+Search issue contents across candidate repositories. Repeat the repository-
+scoped request for each candidate repository, then inspect or filter the
+returned issue titles and bodies locally:
 
 ```bash
-curl -sS -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  "https://api.github.com/search/issues?q=repo:dryvist/ansible-proxmox-apps+is:issue+is:open+label:bug"
+HERMES_TRUST_BOUNDARY=public gh api --paginate \
+  "repos/$OWNER/$REPO/issues?state=open&labels=bug&per_page=100" \
+  --jq '.[] | select(.pull_request == null) | {number, title, html_url, labels: [.labels[].name]}'
 ```
 
 Create an issue:
 
 ```bash
-curl -sS -X POST -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/{owner}/{repo}/issues \
-  -d '{"title":"fix: honeypot index missing","body":"Details and repro.","labels":["bug"]}'
+HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
+  gh api "repos/$OWNER/$REPO/issues" --method POST --input - <<'JSON'
+{"title":"A concise title","body":"Evidence and next steps.","labels":["bug"]}
+JSON
 ```
 
 Comment on an issue:
 
 ```bash
-curl -sS -X POST -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/{owner}/{repo}/issues/{n}/comments \
-  -d '{"body":"Confirmed on the latest converge."}'
+HERMES_TRUST_BOUNDARY=private HERMES_GH_TOKEN_SET=author \
+  gh api "repos/$OWNER/$REPO/issues/$NUMBER/comments" --method POST --input - <<'JSON'
+{"body":"A concise update."}
+JSON
 ```
 
-Update / relabel an issue:
+Update or relabel an issue:
 
 ```bash
-curl -sS -X PATCH -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/{owner}/{repo}/issues/{n} \
-  -d '{"labels":["bug","triage"]}'
+HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
+  gh api "repos/$OWNER/$REPO/issues/$NUMBER" --method PATCH --input - <<'JSON'
+{"labels":["bug","triage"]}
+JSON
 ```
 
 Close an issue:
 
 ```bash
-curl -sS -X PATCH -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  -H "Accept: application/vnd.github+json" \
-  https://api.github.com/repos/{owner}/{repo}/issues/{n} \
-  -d '{"state":"closed"}'
+HERMES_TRUST_BOUNDARY=public HERMES_GH_TOKEN_SET=author \
+  gh api "repos/$OWNER/$REPO/issues/$NUMBER" --method PATCH --input - <<'JSON'
+{"state":"closed"}
+JSON
 ```
 
-### Projects v2 (GraphQL)
+## Projects v2
 
-All Projects v2 calls go to `https://api.github.com/graphql`.
+This issue workflow cannot safely list or change organization Projects v2
+boards: those requests do not use a repository-scoped API path for the wrapper
+to verify. Do not call the GraphQL endpoint or use another credential route.
 
-List the dryvist org's projects (get each project's `number`, `title`, `id`):
-
-```bash
-curl -sS -X POST -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  https://api.github.com/graphql \
-  -d '{"query":"query { organization(login: \"dryvist\") { projectsV2(first: 20) { nodes { number title id } } } }"}'
-```
-
-Add an issue to a project. First fetch the issue's node id, then add it:
-
-```bash
-# 1) issue node id
-curl -sS -X POST -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  https://api.github.com/graphql \
-  -d '{"query":"query { repository(owner: \"dryvist\", name: \"ansible-proxmox-apps\") { issue(number: 123) { id } } }"}'
-
-# 2) add it (projectId from the list query above, contentId = issue node id)
-curl -sS -X POST -H "Authorization: Bearer $GH_PAT_WRITE_PROJECT_ISSUES" \
-  https://api.github.com/graphql \
-  -d '{"query":"mutation { addProjectV2ItemById(input: {projectId: \"PVT_xxx\", contentId: \"I_xxx\"}) { item { id } } }"}'
-```
+- **List dryvist org projects:** skip the API request and state that the
+  projects must be listed through a separately authorized Projects v2
+  workflow.
+- **Add an issue to a project:** skip the API request and state that the issue
+  must be added through a separately authorized Projects v2 workflow. Include
+  the target repository and issue number in that handoff.
+- **Move an issue within a project:** skip the API request and state that the
+  issue must be moved through a separately authorized Projects v2 workflow.
+  Include the target repository and issue number in that handoff.
 
 ## Guardrails
 
-1. **Read before you write.** Fetch the repo/issue (and existing comments) before
-   editing, commenting, or closing — never act on a stale assumption.
-2. **Clear, conventional titles.** Use a `type: summary` style (`fix:`, `feat:`,
-   `docs:`, `chore:`) and a concise, specific summary.
-3. **Don't spam.** One focused issue or comment per concern; de-dup against open
-   issues first; do not reopen churn.
+1. **Read before you write.** Fetch the repository-scoped issue and relevant
+   existing comments before editing, commenting, or closing it.
+2. **Clear, conventional titles.** Use a `type: summary` style (`fix:`,
+   `feat:`, `docs:`, `chore:`) and a concise, specific summary.
+3. **Don't spam.** Check for an existing issue in the target repository first;
+   create one focused issue or comment per concern and do not reopen churn.
 4. **Label appropriately** so triage and project automation can route the item.
-5. **Never leak the token.** Never paste `GH_PAT_WRITE_PROJECT_ISSUES` (or any
-   secret) into an issue body, comment, PR text, or log output.
-6. **Issues + projects only.** This token is least-privilege by design — do not
-   use it (or attempt to use it) for code pushes, PR merges, or admin actions.
-   Code changes are the `dryvist/docs-pr` signed-commit path; merges are human-only.
+5. **Issues only.** Do not use this workflow for code pushes, PR merges, or
+   admin actions. Code changes go through the `dryvist/docs-pr` workflow;
+   merges remain human-only.
