@@ -35,6 +35,7 @@ jobs:
       all_systems: false
       nix_validate: true
       token_limits: true
+      major_tag_follows_main: true
       filters: |
         markdown:
           - '**.md'
@@ -43,3 +44,4 @@ jobs:
         nix:
           - '**.nix'
           - 'flake.lock'
+    secrets: inherit

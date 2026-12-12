@@ -2,10 +2,11 @@
   description = "Shared content bundle (skills, plugins, and SOUL persona) for the Hermes autonomous agent";
 
   inputs = {
-    # Channel branch = intended pin (unstable). Renovate's Nix lock-file
-    # maintenance refreshes the locked revision even when the branch reference
-    # itself has not changed.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    pins.url = "github:jpe-nix/jpe-nix-inputs-pins?ref=v0";
+
+    # The pins flake owns the unstable channel branch. Renovate's Nix lock-file
+    # maintenance refreshes the locked revision.
+    nixpkgs.follows = "pins/nixpkgs-unstable";
 
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
