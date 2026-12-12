@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/jpe-nix/nix-hermes/compare/nix-hermes-v0.30.0...nix-hermes-v0.30.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **github-issues:** read GitHub through the gh wrapper and make the skill read-only ([#278](https://github.com/jpe-nix/nix-hermes/issues/278)) ([c7c939d](https://github.com/jpe-nix/nix-hermes/commit/c7c939d856d84ff2f0b68a81ae005742ffb9b092))
+
 ## [0.30.0](https://github.com/dryvist/nix-hermes/compare/nix-hermes-v0.29.1...nix-hermes-v0.30.0) (2026-12-06)
 
 
